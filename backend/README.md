@@ -1,4 +1,4 @@
-# lovable
+# backend
 
 To install dependencies:
 

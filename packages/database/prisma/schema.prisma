@@ -1,0 +1,56 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  user
+  assistant
+}
+
+enum MessageType {
+  user
+  assistant
+  tool_request
+  tool_response
+  thinking
+}
+
+model Project {
+  id            String          @id @default(uuid())
+  title         String
+  initialPrompt String
+  messages      Message[]
+  activeSandboxId    String?
+  aliveAgentNodeId   String?
+  createdAt     DateTime        @default(now())
+
+  @@map("projects")
+}
+
+
+model WorkerNode {
+  id          String       @id @default(uuid())
+  ip          String
+  cpu         Int
+  ram         Int
+
+  @@map("worker_nodes")
+}
+
+model Message {
+  id        String      @id @default(uuid())
+  projectId String
+  project   Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  contents  Json
+  timestamp DateTime    @default(now())
+  role      Role
+  type      MessageType
+
+  @@index([projectId, timestamp])
+  @@map("messages")
+}
