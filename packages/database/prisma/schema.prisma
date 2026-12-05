@@ -20,6 +20,12 @@ enum MessageType {
   thinking
 }
 
+model User{
+  id            String          @id @default(uuid())
+  username      String          @unique      
+  password      String
+}
+
 model Project {
   id            String          @id @default(uuid())
   title         String

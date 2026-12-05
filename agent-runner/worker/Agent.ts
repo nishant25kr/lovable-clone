@@ -35,6 +35,7 @@ export class Agent {
             this.message.push(this.pendingMessages.pop)
             while (1) {
                 if (Math.random() < 0.5) {
+                    
                     break
                 }
             }
