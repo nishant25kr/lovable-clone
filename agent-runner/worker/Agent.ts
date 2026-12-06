@@ -25,6 +25,7 @@ export class Agent {
     }
 
     async agentLoop() {
+        console.log(this.message)
         while (1) {
             if (Math.random() < 0.5) {
                 break

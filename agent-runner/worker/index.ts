@@ -4,13 +4,15 @@ import { prisma } from "@repo/database"
 
 const app = express()
 app.use(express.json())
-app.listen(8080)
+app.listen(8080,()=>{
+    console.log('server is up')
+})
 
 const m = new Map<string, Agent>()
 
 
-app.get('/message/push',async(req,res) => {
-    
+app.post('/message/push',async(req,res) => {
+console.log("hello there")
     const {projectId,prompt } = req.body;
 
     let agent = m.get(projectId) 

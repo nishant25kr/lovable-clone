@@ -9,6 +9,7 @@ export const SignUp = async(req: Request, res: Response) => {
     const parsedData = SignUpSchema.safeParse(req.body)
 
     if(!parsedData.success){
+        console.log("heool")
         return res.status(411).json({
             message:'Validation failed'
         })
@@ -44,7 +45,8 @@ export const SignUp = async(req: Request, res: Response) => {
             message:"User created successfully",
             user: user
         })
-    } catch (error) {
+    } catch (error: any) {
+        console.log(error.message)
         return res.status(411).json({
             message:"Failed to create user profile"
         })
@@ -52,7 +54,7 @@ export const SignUp = async(req: Request, res: Response) => {
 
 }
 
-export const SignIn = async(res: Response, req:Request) => {
+export const SignIn = async(req: Request, res:Response) => {
     const parsedData = SignInSchema.safeParse(req.body)
 
     if(!parsedData.success){

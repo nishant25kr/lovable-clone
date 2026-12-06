@@ -7,7 +7,9 @@
     "@types/bun": "latest"
   },
   "scripts": {
-    "dev": "bun --watch src/index.ts"
+    "dev": "bun --watch src/index.ts",
+    "e2b:build:dev": "cd my-template1 && npx tsx build.dev.ts",
+    "e2b:build:prod": "cd my-template1 && npx tsx build.prod.ts"
   },
   "peerDependencies": {
     "typescript": "^5"
