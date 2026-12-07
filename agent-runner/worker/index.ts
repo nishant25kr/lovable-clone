@@ -10,7 +10,6 @@ app.listen(8080,()=>{
 
 const m = new Map<string, Agent>()
 
-
 app.post('/message/push',async(req,res) => {
 console.log("hello there")
     const {projectId,prompt } = req.body;
@@ -29,7 +28,7 @@ console.log("hello there")
                 }
             })
         })
-        agent.initContext()
+        await agent.initContext()
         agent.message.push(prompt)
         
         agent.agentLoop()

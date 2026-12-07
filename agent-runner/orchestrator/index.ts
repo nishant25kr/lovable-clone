@@ -2,18 +2,12 @@ import express from "express"
 import { QueueInputSchema } from "./types"
 import { prisma } from "../../packages/database/src/index"
 import axios from "axios"
+import { string } from "zod"
 
 const app = express()
 app.use(express.json())
 
 app.listen(3001)
-
-// {
-//   projectId: "50",
-//   prompt: "create a todo app",
-// }
-
-
 
 app.post('/message/push',async (req, res) => {
     console.log(req.body)
@@ -58,26 +52,30 @@ app.post('/message/push',async (req, res) => {
             })
         }else{
             console.log("inside else")
-            // const node = await prisma.workerNode.findMany({orderBy:{cpu : 'asc'}})
-            // const assignedNode = node[0]
+            const nodes = await prisma.workerNode.findMany({orderBy:{cpu : 'asc'}})
+            const assignedNode = nodes[0] ?? await prisma.workerNode.create({
+                data:{
+                    ip: "192.168.1.16",
+                    cpu: 80,
+                    ram: 80
+                }
+            })
+            
+            await prisma.project.update({
+                where:{
+                    id: parsedData.data.projectId
+                },
+                data:{
+                    aliveAgentNodeId: assignedNode.id
+                }
+            })
 
-            // if(!assignedNode){
-            //     throw new Error("No worker node found")
-            // }
-
-            // await prisma.project.update({
-            //     where:{
-            //         id: parsedData.data.projectId
-            //     },
-            //     data:{
-            //         aliveAgentNodeId: assignedNode.id
-            //     }
-            // })
-
-            await axios.post(`http://localhost:8080/message/push`,{
+            await axios.post(`http://${assignedNode.ip}:8080/message/push`,{
                 projectId:parsedData.data.projectId,
                 prompt: parsedData.data.prompt
             })
+
+
         }
 
     } catch (error: any) {
