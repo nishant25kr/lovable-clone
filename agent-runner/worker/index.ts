@@ -10,9 +10,17 @@ app.listen(8080,()=>{
 
 const m = new Map<string, Agent>()
 
-app.post('/message/push',async(req,res) => {
+app.post('/message/push',async (req,res) => {
 console.log("hello there")
     const {projectId,prompt } = req.body;
+
+    const project = await prisma.project.findUnique({
+        where:{
+            id:projectId
+        }
+    })
+
+    const activeSandboxId = project?.activeSandboxId
 
     let agent = m.get(projectId) 
 
