@@ -57,70 +57,71 @@ export class Agent {
     async agentLoop() {
         console.log("message",this.message)
 
-        // while (1) {
-        //     const input = this.message.map((entry) => {
-        //         if (typeof entry === "string") {
-        //             return {
-        //                 type: "user_input" as const,
-        //                 content: [{ type: "text" as const, text: entry }]
-        //             };
-        //         }
+        while (1) {
+            const input = this.message.map((entry) => {
+                if (typeof entry === "string") {
+                    return {
+                        type: "user_input" as const,
+                        content: [{ type: "text" as const, text: entry }]
+                    };
+                }
 
-        //         if (entry && typeof entry === "object" && "contents" in entry) {
-        //             const text = typeof entry.contents === "string"
-        //                 ? entry.contents
-        //                 : JSON.stringify(entry.contents);
+                if (entry && typeof entry === "object" && "contents" in entry) {
+                    const text = typeof entry.contents === "string"
+                        ? entry.contents
+                        : JSON.stringify(entry.contents);
 
-        //             return {
-        //                 type: entry.role === "assistant" ? "model_output" as const : "user_input" as const,
-        //                 content: [{ type: "text" as const, text }]
-        //             };
-        //         }
+                    return {
+                        type: entry.role === "assistant" ? "model_output" as const : "user_input" as const,
+                        content: [{ type: "text" as const, text }]
+                    };
+                }
 
-        //         return entry;
-        //     });
+                return entry;
+            });
 
-        //     const interaction:GoogleGenAIInteraction = await ai.interactions.create({
-        //     model: "gemini-3.6-flash",
-        //     input,
-        //     tools: tools
-        // });
-        // console.log(interaction)
+            const interaction:GoogleGenAIInteraction = await ai.interactions.create({
+            model: "gemini-3.6-flash",
+            input,
+            tools: tools
+        });
 
-        // this.message.push(...interaction.steps)
+        console.log(interaction.output_text)
 
-        // const fcStep = interaction.steps.filter(s => s.type === "function_call");
+        this.message.push(...interaction.steps)
 
-        // if (fcStep.length == 0) {
-        //     process.stdout.write(String(interaction.output_text));
-        //     break;
-        // }
+        const fcStep = interaction.steps.filter(s => s.type === "function_call");
 
-        // for (const step of fcStep as any[]) {
-        //     let result = [];
+        if (fcStep.length == 0) {
+            process.stdout.write(String(interaction.output_text));
+            break;
+        }
 
-        //     //git it access to weather tool.
-        //     if (step.name == "get_current_weather") {
-        //         const res = ExecuteWeatherTool(step.arguments.location)
-        //         result.push(res)
-        //     }
+        for (const step of fcStep as any[]) {
+            let result = [];
 
-        //     //git it access to bash terminal.
-        //     if (step.name == "bash"){
-        //         const res = await bashExecute(step.arguments.command,repoPath)
-        //     }
-        //     else {
-        //         result.push({ error: `Unknown tool: ${step.name}` })
-        //     }
+            //git it access to weather tool.
+            if (step.name == "get_current_weather") {
+                const res = ExecuteWeatherTool(step.arguments.location)
+                result.push(res)
+            }
 
-        //     this.message.push({
-        //         type: 'function_result',
-        //         name: step.name,
-        //         call_id: step.id,
-        //         result: [{ type: 'text', text: JSON.stringify(result) }]
-        //     })
-        // }
-        // }
+            //git it access to bash terminal.
+            if (step.name == "bash"){
+                const res = await bashExecute(step.arguments.command,repoPath)
+            }
+            else {
+                result.push({ error: `Unknown tool: ${step.name}` })
+            }
+
+            this.message.push({
+                type: 'function_result',
+                name: step.name,
+                call_id: step.id,
+                result: [{ type: 'text', text: JSON.stringify(result) }]
+            })
+        }
+        }
 
         // while (this.pendingMessages.length != 0) {
         //     this.message.push(this.pendingMessages.pop)
@@ -189,8 +190,7 @@ export class Agent {
         // }
         // }
         // }
-
-        
+       
         const path = process.cwd().concat('/React-TodoList');
         console.log("path",path)
         const files = readDirectoryFiles(path);
@@ -204,10 +204,13 @@ export class Agent {
             timeoutMs: 0,
         })
             
-     console.log(res1,res2)
+        console.log(res1,res2)
 
         this.destroy()
     }
 
-
 }
+
+
+//todo: create a fronted chat ui just for message,
+//  in response you will get the url and constantle hit the url.

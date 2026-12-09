@@ -52,9 +52,9 @@ app.post('/message/push', async (req, res) => {
                 prompt: parsedData.data.prompt
             })
         } else {
-            console.log("inside else")
+
             const nodes = await prisma.workerNode.findMany({ orderBy: { cpu: 'asc' } })
-            console.log("inside else")
+            console.log("NODES",nodes)
             const assignedNode = nodes[0] ?? await prisma.workerNode.create({
                 data: {
                     ip: "192.168.1.16",
@@ -79,17 +79,17 @@ app.post('/message/push', async (req, res) => {
                 prompt: parsedData.data.prompt
             })
 
-            if (!response) {
-                return res.status(411).json({
-                    message: "something went wrong"
-                })
-            }
+            // if (!response) {
+            //     return res.status(411).json({
+            //         message: "something went wrong"
+            //     })
+            // }
         }
 
-        return res.status(200).json({
-            message: response.data.message,
-            url: response.data.url
-        })
+        // return res.status(200).json({
+        //     message: response.data.message,
+        //     url: response.data.url
+        // })
 
     } catch (error: any) {
         console.log("error", error.message)
