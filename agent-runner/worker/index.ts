@@ -14,38 +14,41 @@ app.post('/message/push',async (req,res) => {
 console.log("hello there")
     const {projectId,prompt } = req.body;
 
-    const project = await prisma.project.findUnique({
-        where:{
-            id:projectId
-        }
-    })
-
-    const activeSandboxId = project?.activeSandboxId
-
     let agent = m.get(projectId) 
-
-    if(!agent){
-        agent = new Agent(projectId,async()=> {
-            m.delete(projectId);
-            await prisma.project.update({
-                where:{
-                    id: projectId
-                },
-                data: {
-                    aliveAgentNodeId: null
-                }
+    let url;
+    try {
+        if(!agent){
+            agent = new Agent(projectId, async()=> {
+                m.delete(projectId);
+                await prisma.project.update({
+                    where:{
+                        id: projectId
+                    },
+                    data: {
+                        aliveAgentNodeId: null
+                    }
+                })
             })
-        })
-        await agent.initContext()
-        agent.message.push(prompt)
-        
-        agent.agentLoop()
-        m.set(projectId,agent)
-
-    }else{
-        agent.message.push(prompt)
-    }
-
+            url = await agent.initContext()
+            agent.message.push(prompt)
+            
+            agent.agentLoop()
+            m.set(projectId,agent)
     
+        }else{
+            agent.message.push(prompt)
+        }
+    
+    
+        return res.status(200).json({
+            message:'Agent loop started',
+            url
+        })
+    } catch (error: any) {
+        console.log(error.message)
+        return res.status(409).json({
+            message:error.message
+        })
+    }
 })
 

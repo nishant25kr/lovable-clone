@@ -76,5 +76,7 @@ test("prompt route should return 200", async () => {
 	})
 
 	console.log(promptresponse)
+	expect(promptresponse.status).toBe(200)
+	expect(promptresponse.data.message).toBe("Agent loop started")
 
 })

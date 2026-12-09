@@ -42,15 +42,14 @@ export const prompt = async (req: Request, res: Response) => {
             })
         }
 
-        await axios.post(`${ORCHESTRATOR_URL}/message/push`, {
+        const res = await axios.post(`${ORCHESTRATOR_URL}/message/push`, {
             projectId: req.body.id,
             prompt: req.body.prompt
         });
-
-        res.json({ message: "queued message" })
+        console.log("response",res.data)
+        // res.json({  })
     } catch (error: unknown) {
         const message = error instanceof Error ? error.message : String(error);
-        console.error("Failed to process prompt:", message)
         res.status(500).json({ message: "Failed to process prompt" })
     }
 }

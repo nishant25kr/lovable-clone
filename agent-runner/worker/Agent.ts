@@ -20,6 +20,7 @@ export class Agent {
     private projectId: string
     public message: any[]
     private destroy: any
+    private sandbox: Sandbox;
     private pendingMessages: any[]
 
     constructor(projectId: string, destroy: any) {
@@ -30,6 +31,7 @@ export class Agent {
     }
 
     async initContext() {
+
         const messages = await prisma.message.findMany({
             where: {
                 projectId: this.projectId
@@ -37,6 +39,19 @@ export class Agent {
         })
 
         this.message = messages
+
+        const project = await prisma.project.findUnique({
+            where:{
+                id:this.projectId
+            }
+        })
+
+        const sandbox = await Sandbox.connect(project?.activeSandboxId!);
+        this.sandbox = sandbox
+        const host = this.sandbox.getHost(3000)
+        const url = `https://${host}`
+        console.log("init")
+        return url
     }
 
     async agentLoop() {
@@ -175,25 +190,21 @@ export class Agent {
         // }
         // }
 
-        const project = await prisma.project.findUnique({
-            where:{
-                id:this.projectId
-            }
-        })
-
-        const sandbox = await Sandbox.connect(project?.activeSandboxId!);
-
+        
         const path = process.cwd().concat('/React-TodoList');
         console.log("path",path)
         const files = readDirectoryFiles(path);
-        const s = await sandbox.files.write(files);
-            
-        const host = sandbox.getHost(3000)
-        console.log(`https://${host}`)
-        console.log(s)
+        await this.sandbox.files.write(files);
 
-        
-        
+        const res1 = await this.sandbox.commands.run("npm i", {
+            timeoutMs:0, 
+        });
+        const res2 = await this.sandbox.commands.run("npm start",{
+            background: true,
+            timeoutMs: 0,
+        })
+            
+     console.log(res1,res2)
 
         this.destroy()
     }
