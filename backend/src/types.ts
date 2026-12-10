@@ -9,3 +9,7 @@ export const SignUpSchema = z.object({
     username: z.string(),
     password: z.string()
 })
+
+export const GoogleSignInSchema = z.object({
+    credential: z.string().min(1)
+})

@@ -3,7 +3,12 @@ import { SignInSchema, SignUpSchema } from '../types'
 import { prisma } from '@repo/database'
 import bcrypt from "bcrypt"
 import jwt from "jsonwebtoken"
-import { JWT_SECERET, SALT_BCRYPT } from '../config'
+import { randomBytes } from "node:crypto"
+import { OAuth2Client } from "google-auth-library"
+import { GOOGLE_CLIENT_ID, JWT_SECERET, SALT_BCRYPT } from '../config'
+import { GoogleSignInSchema } from "../types"
+
+const googleClient = new OAuth2Client()
 
 export const SignUp = async(req: Request, res: Response) => {
     const parsedData = SignUpSchema.safeParse(req.body)
@@ -94,5 +99,70 @@ export const SignIn = async(req: Request, res:Response) => {
         })
     }
 
+}
+
+export const GoogleSignIn = async(req: Request, res: Response) => {
+    console.log(req.body)
+    const parsedData = GoogleSignInSchema.safeParse(req.body)
+
+    if (!parsedData.success) {
+        return res.status(400).json({
+            message: "Google credential is required"
+        })
+    }
+
+    if (!GOOGLE_CLIENT_ID) {
+        return res.status(500).json({
+            message: "Google sign-in is not configured"
+        })
+    }
+
+    let email: string
+    try {
+        const ticket = await googleClient.verifyIdToken({
+            idToken: parsedData.data.credential,
+            audience: GOOGLE_CLIENT_ID
+        })
+        const payload = ticket.getPayload()
+
+        if (!payload?.email || payload.email_verified !== true) {
+            return res.status(401).json({
+                message: "Google account email is not verified"
+            })
+        }
+
+        email = payload.email
+    } catch {
+        return res.status(401).json({
+            message: "Invalid Google credential"
+        })
+    }
+
+    try {
+        const user = await prisma.user.upsert({
+            where: { username: email },
+            update: {},
+            create: {
+                username: email,
+                password: await bcrypt.hash(randomBytes(32).toString("hex"), SALT_BCRYPT)
+            },
+            select: {
+                id: true,
+                username: true
+            }
+        })
+        const token = jwt.sign({ id: user.id }, JWT_SECERET)
+
+        return res.status(200).json({
+            message: "Google sign-in successful",
+            token,
+            user
+        })
+    } catch (error) {
+        console.error("Failed to sign in with Google", error)
+        return res.status(500).json({
+            message: "Failed to sign in with Google"
+        })
+    }
 }
 

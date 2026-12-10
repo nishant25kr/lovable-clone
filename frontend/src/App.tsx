@@ -1,62 +1,22 @@
-import axios from "axios"
-import { useState } from "react"
-import { BACKEND_URL } from "./config"
+import { BrowserRouter, Routes, Route } from "react-router";
+import { SignIn } from "./Pages/SigIn";
+import { SignUp } from "./Pages/SignUp";
+import { Chat } from "./Pages/Chat";
+import { Home } from "./Pages/Home";
 
-function App() {
 
-  const [description, setDescription] = useState<string>('')
-  const [url, setUrl] = useState<string>('')
-
-  async function handleSubmit() {
-    try {
-      const res = await axios.post(`${BACKEND_URL}/chat/prompt`, {
-        id: null,
-        prompt: description,
-
-      })
-      setUrl(res.data.data.url)
-      console.log(res)
-    } catch (error: any) {
-      console.log(error.message)
-    }
-  }
-
+function App(){
   return (
-    <div className="border h-screen w-full flex ">
+    <div>
+      <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<Home/>} />
+        <Route path="/signin" element={<SignIn/>} />
+        <Route path="/signup" element={<SignUp/>} />
+        <Route path="/:projectId" element={<Chat/>} />
 
-      <div className="border min-w-1/4">
-
-        <div className="border min-h-7/8">
-
-        </div>
-        <div className="border p-2 flex justify-between gap-3">
-
-          <input
-            type="text"
-            className="border w-full"
-            placeholder="describe you app"
-            onChange={(e) => setDescription(e.target.value)}
-          />
-
-          <button
-            className="border"
-
-            onClick={() => handleSubmit()}
-          >
-            Send
-          </button>
-
-        </div>
-
-      </div>
-
-      <div className="border min-w-3/4">
-        <iframe
-          src={url}
-          className="w-full h-full">
-        </iframe>
-      </div>
-
+      </Routes>
+      </BrowserRouter>
     </div>
   )
 }

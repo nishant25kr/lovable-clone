@@ -1,1 +1,2 @@
 export const BACKEND_URL = import.meta.env.VITE_API_URL || "http://localhost:3000/api/v1"
+export const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || "681274550220-svti7ae77vvd62rotcalcdnh0ql8cm8d.apps.googleusercontent.com"
