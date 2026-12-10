@@ -33,7 +33,6 @@ app.post('/message/push', async (req, res) => {
                 message: "Invalid projectId"
             })
         }
-        console.log(project)
 
         if (project.aliveAgentNodeId) {
             console.log("inside if")
@@ -47,7 +46,7 @@ app.post('/message/push', async (req, res) => {
                 throw new Error("Node not found")
             }
 
-            await axios.post(`${node.ip}/message/push`, {
+            response = await axios.post(`${node.ip}/message/push`, {
                 projectId: parsedData.data.projectId,
                 prompt: parsedData.data.prompt
             })
@@ -79,17 +78,17 @@ app.post('/message/push', async (req, res) => {
                 prompt: parsedData.data.prompt
             })
 
-            // if (!response) {
-            //     return res.status(411).json({
-            //         message: "something went wrong"
-            //     })
-            // }
+            if (!response) {
+                return res.status(411).json({
+                    message: "something went wrong"
+                })
+            }
         }
 
-        // return res.status(200).json({
-        //     message: response.data.message,
-        //     url: response.data.url
-        // })
+        return res.status(200).json({
+            message: response.data.message,
+            url: response.data.url
+        })
 
     } catch (error: any) {
         console.log("error", error.message)

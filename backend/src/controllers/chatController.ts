@@ -5,19 +5,22 @@ import { E2B_API_KEY, E2B_TEMPLATE_ID, ORCHESTRATOR_URL } from "../config";
 import { Sandbox } from "e2b";
 
 export const prompt = async (req: Request, res: Response) => {
+    console.log(req.body)
     let projectDb;
-    try {
 
-        projectDb = await prisma.project.findFirst({
-            where: {
-                id: req.body.id
-            }
-        })
+    try {
+        if(req.body.id){
+
+            projectDb = await prisma.project.findFirst({
+                where: {
+                    id: req.body.id
+                }
+            })
+        }
 
         if (!projectDb) {
             projectDb = await prisma.project.create({
                 data: {
-                    id: req.body.id,
                     initialPrompt: req.body.prompt,
                     title: req.body.prompt,
                 }
@@ -34,7 +37,7 @@ export const prompt = async (req: Request, res: Response) => {
             });
             await prisma.project.update({
                 where: {
-                    id: req.body.id
+                    id: projectDb.id
                 },
                 data: {
                     activeSandboxId: sandbox.sandboxId
@@ -42,14 +45,20 @@ export const prompt = async (req: Request, res: Response) => {
             })
         }
 
-        const res = await axios.post(`${ORCHESTRATOR_URL}/message/push`, {
-            projectId: req.body.id,
+        const orchestratorResponse = await axios.post(`${ORCHESTRATOR_URL}/message/push`, {
+            projectId: projectDb.id,
             prompt: req.body.prompt
         });
-        console.log("response",res.data)
-        // res.json({  })
+
+        console.log("response", orchestratorResponse.data)
+        
+        return res.status(200).json({
+            message:"Success",
+            data: orchestratorResponse.data
+        })
     } catch (error: unknown) {
         const message = error instanceof Error ? error.message : String(error);
+        console.log(message)
         res.status(500).json({ message: "Failed to process prompt" })
     }
 }
