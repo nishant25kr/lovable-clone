@@ -2,7 +2,7 @@ import { spawn } from "node:child_process"
 
 const root = new URL("..", import.meta.url).pathname
 
-const database = spawn("docker", ["compose", "up", "-d", "db"], {
+const database = spawn("docker", ["compose", "up", "-d", "--remove-orphans", "db"], {
   cwd: root,
   stdio: "inherit",
 })
@@ -23,7 +23,7 @@ const startServers = () => {
     cwd: `${root}/agent-runner/worker`,
     stdio: "inherit",
   }),
-  spawn("bun", ["run", "dev", "--", "--host", "127.0.0.1"], {
+  spawn("bun", ["run", "dev", "--", "--host", "127.0.0.1", "--strictPort", "--bypass-lock"], {
     cwd: `${root}/frontend`,
     stdio: "inherit",
   }),

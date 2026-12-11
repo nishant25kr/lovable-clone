@@ -1,18 +1,34 @@
 import { prisma } from "@repo/database"
 import { GoogleGenAI, type GoogleGenAIInteraction } from "@google/genai";
-import { existsSync } from "node:fs";
-import { resolve } from "node:path";
+import { cpSync, existsSync, mkdirSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { bashExecute, ExecuteWeatherTool, tools } from "./tools";
 import { Sandbox } from 'e2b'
 import { readDirectoryFiles, SYSTEM_PROMPT } from "./config";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
-const repoPath = resolve(Bun.argv[2] ?? process.cwd());
+function buildDir(projectId: string) {
+    const workerDir = path.dirname(fileURLToPath(import.meta.url))
+    const projectsDir = path.join(workerDir, "projects")
+    const projectDir = path.join(projectsDir, projectId)
+    const templateDir = path.join(workerDir, "React-TodoList")
 
-if (!existsSync(repoPath)) {
-    console.error("Path does not exist: " + repoPath);
-    process.exit(1);
+    mkdirSync(projectsDir, { recursive: true })
+
+    if (!existsSync(projectDir)) {
+        mkdirSync(projectDir, { recursive: true })
+
+        if (existsSync(templateDir)) {
+            cpSync(templateDir, projectDir, { recursive: true })
+            console.log(`Created project folder: ${projectDir}`)
+        } else {
+            throw new Error(`React project template not found at ${templateDir}`)
+        }
+    }
+
+    return projectDir
 }
 
 export class Agent {
@@ -22,13 +38,16 @@ export class Agent {
     private destroy: any
     private sandbox: Sandbox ;
     private pendingMessages: any[]
-    private url: string = ""
+    private url: string = "";
+    private repo;
 
     constructor(projectId: string, destroy: any) {
+
         this.projectId = projectId,
         this.message = [],
         this.destroy = destroy,
-        this.pendingMessages = []
+        this.pendingMessages = [],
+        this.repo = buildDir(projectId)
         
     }
 
@@ -54,10 +73,22 @@ export class Agent {
         const url = `https://${host}`
         console.log("init")
         this.url = url
+        return this.url
+    }
+
+    getUrl() {
+        return this.url
     }
 
     async agentLoop() {
         console.log("message", this.message)
+        const projectInstruction = `${SYSTEM_PROMPT}
+
+## Current project
+- The project is already created in this working folder: ${this.repo}
+- Use paths relative to this folder.
+- Do not create or change files outside this folder.
+- The React template and every new project file belong in this folder.`
 
         while (1) {
             const input = this.message.map((entry) => {
@@ -85,26 +116,33 @@ export class Agent {
             const interaction:GoogleGenAIInteraction = await ai.interactions.create({
             model: "gemini-3.6-flash",
             input,
-            system_instruction: SYSTEM_PROMPT,
+            system_instruction: projectInstruction,
             tools: tools
         });
 
-        console.log(interaction.output_text)
+        if (interaction.output_text) {
+            console.log(interaction.output_text)
+        }
 
         this.message.push(...interaction.steps)
 
-        const fcStep = interaction.steps.filter(s => s.type === "function_call");
+        const steps = interaction.steps ?? []
+        const fcStep = steps.filter(s => s.type === "function_call");
 
         if (fcStep.length == 0) {
-            process.stdout.write(String(interaction.output_text));
+            if (interaction.output_text) {
+                process.stdout.write(interaction.output_text);
+            }
             break;
         }
 
         for (const step of fcStep as any[]) {
             let result = [];
             //git it access to bash terminal.
+            console.log("steps",step)
             if (step.name == "bash"){
-                const res = await bashExecute(step.arguments.command,repoPath)
+                const res = await bashExecute(step.arguments.command,this.repo)
+                result.push(res)
             }
             else {
                 result.push({ error: `Unknown tool: ${step.name}` })
@@ -190,25 +228,33 @@ export class Agent {
 
         // const path = process.cwd().concat('/React-TodoList');
         // console.log("path", path)
-        const files = readDirectoryFiles(repoPath);
+
+
+        const files = readDirectoryFiles(this.repo);
         await this.sandbox.files.write(files);
 
-        const res1 = await this.sandbox.commands.run("npm i", {
-            timeoutMs: 0,
+        await this.sandbox.commands.run("npm i", {
+            timeoutMs: 300000,
+            cwd: "/home/user/app",
         });
 
-        await this.sandbox.commands.run("npm start", {
-            background: true,
-            cwd: "",
-            onStdout: (data) => {
-                console.log(data);
-                // if (data.includes("Local:") || data.includes("ready") || data.includes("listening")) {
-                            this.destroy(this.url)
+        const build = await this.sandbox.commands.run("npm run build", {
+            timeoutMs: 300000,
+            cwd: "/home/user/app",
+        });
 
-                // }
-            },
+        if (build.exitCode !== 0) {
+            throw new Error(build.stderr || "The generated React app failed to compile")
+        }
+
+        await this.sandbox.commands.run("HOST=0.0.0.0 PORT=3000 BROWSER=none npm start", {
+            background: true,
+            cwd: "/home/user/app",
+            onStdout: (data) => console.log(data),
             onStderr: (data) => console.error(data),
         });
+
+        this.destroy(this.url)
 
     }
 

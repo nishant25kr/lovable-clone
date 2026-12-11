@@ -17,19 +17,27 @@ export const tools = [
 ]
 
 export const bashExecute = async (command: string, cwd: string) => {
-    try {
-        const result = await Bun.$`bash -lc ${command}`.cwd(cwd)
+    if (!command.trim()) {
+        return {
+            stdout: "",
+            stderr: "Command is required"
+        }
+    }
 
-        const stdout = result.stdout.toString();
+    try {
+        const result = await Bun.$`bash -lc ${command}`.cwd(cwd).nothrow()
 
         return {
-            stdout
+            stdout: result.stdout.toString(),
+            stderr: result.stderr.toString(),
+            exitCode: result.exitCode
         }
 
     } catch (error) {
         return {
             stdout: "",
-            stderr: error
+            stderr: error instanceof Error ? error.message : String(error),
+            exitCode: 1
         }
     }
 }
