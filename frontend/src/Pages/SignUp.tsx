@@ -1,7 +1,7 @@
 import axios from "axios"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { BACKEND_URL, GOOGLE_CLIENT_ID } from "../config"
-import { Navigate, useNavigate } from "react-router"
+import { useLocation, useNavigate } from "react-router"
 
 type GoogleCredentialResponse = {
     credential: string
@@ -39,6 +39,8 @@ export const SignUp = () => {
     const [isLoading, setIsLoading] = useState(false)
     const [success, setSuccess] = useState(false)
     const navigate = useNavigate()
+    const location = useLocation()
+    const prompt = (location.state as { prompt?: string } | null)?.prompt
     const handleGoogleCredential = useCallback(async (credential: string) => {
         setError("")
         setIsLoading(true)
@@ -49,7 +51,7 @@ export const SignUp = () => {
             localStorage.setItem("token", response.data.token)
             setSuccess(true)
             if(response.status == 200){
-                navigate('/chat')
+                navigate('/chat', { state: prompt ? { prompt } : null })
             }
         } catch (requestError) {
             if (axios.isAxiosError<{ message?: string }>(requestError)) {

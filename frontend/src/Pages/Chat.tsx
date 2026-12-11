@@ -1,16 +1,17 @@
 import { useEffect, useState } from "react"
 import { BACKEND_URL } from "../config"
 import axios from "axios"
-import { useNavigate } from "react-router"
+import { useLocation, useNavigate } from "react-router"
 
 export const Chat = () => {
-    const [description, setDescription] = useState<string>('')
+    const location = useLocation()
+    const initialPrompt = (location.state as { prompt?: string } | null)?.prompt ?? ""
+    const [description, setDescription] = useState<string>(initialPrompt)
     const [url, setUrl] = useState<string>('')
     const navigate = useNavigate()
     
     useEffect(() => {
         const token = localStorage.getItem('token')
-        alert(token)
         if(!token){
             navigate('/signin')
         }
