@@ -1,84 +1,174 @@
-import { Link } from "react-router"
+import axios from "axios"
+import { useCallback, useEffect, useRef, useState } from "react"
+import type { FormEvent } from "react"
+import { Link, useLocation, useNavigate } from "react-router"
+import { BACKEND_URL, GOOGLE_CLIENT_ID } from "../config"
+
+type GoogleCredentialResponse = {
+    credential: string
+}
+
+type GoogleButtonOptions = {
+    theme: "outline"
+    size: "large"
+    text: "continue_with"
+    shape: "rectangular"
+    width: string
+}
+
+declare global {
+    interface Window {
+        google?: {
+            accounts: {
+                id: {
+                    initialize: (options: {
+                        client_id: string
+                        callback: (response: GoogleCredentialResponse) => void
+                    }) => void
+                    renderButton: (parent: HTMLElement, options: GoogleButtonOptions) => void
+                }
+            }
+        }
+    }
+}
 
 export const SignIn = () => {
+    const googleButton = useRef<HTMLDivElement>(null)
+    const [username, setUsername] = useState("")
+    const [password, setPassword] = useState("")
+    const [isLoading, setIsLoading] = useState(false)
+    const [error, setError] = useState("")
+    const navigate = useNavigate()
+    const location = useLocation()
+    const prompt = (location.state as { prompt?: string } | null)?.prompt
+
+    const finishSignIn = useCallback((token: string) => {
+        localStorage.setItem("token", token)
+        navigate("/chat", { state: prompt ? { prompt } : null })
+    }, [navigate, prompt])
+
+    const handleGoogleCredential = useCallback(async (credential: string) => {
+        setError("")
+        setIsLoading(true)
+        try {
+            const response = await axios.post(`${BACKEND_URL}/user/google`, { credential })
+            finishSignIn(response.data.token)
+        } catch (requestError) {
+            if (axios.isAxiosError<{ message?: string }>(requestError)) {
+                setError(requestError.response?.data?.message ?? "Sign-in failed. Please try again.")
+            } else {
+                setError("Sign-in failed. Please try again.")
+            }
+        } finally {
+            setIsLoading(false)
+        }
+    }, [finishSignIn])
+
+    useEffect(() => {
+        if (!GOOGLE_CLIENT_ID || !googleButton.current) return
+
+        let disposed = false
+        const initializeGoogleSignIn = () => {
+            if (disposed || !window.google) return
+            window.google.accounts.id.initialize({
+                client_id: GOOGLE_CLIENT_ID,
+                callback: ({ credential }) => void handleGoogleCredential(credential)
+            })
+            if (googleButton.current) {
+                window.google.accounts.id.renderButton(googleButton.current, {
+                    theme: "outline",
+                    size: "large",
+                    text: "continue_with",
+                    shape: "rectangular",
+                    width: "320"
+                })
+            }
+        }
+
+        if (window.google) {
+            initializeGoogleSignIn()
+            return () => { disposed = true }
+        }
+
+        let script = document.querySelector<HTMLScriptElement>('script[src="https://accounts.google.com/gsi/client"]')
+        const shouldAppend = !script
+        if (!script) {
+            script = document.createElement("script")
+            script.src = "https://accounts.google.com/gsi/client"
+            script.async = true
+            script.defer = true
+        }
+        script.addEventListener("load", initializeGoogleSignIn)
+        if (shouldAppend) document.head.appendChild(script)
+        return () => {
+            disposed = true
+            script?.removeEventListener("load", initializeGoogleSignIn)
+        }
+    }, [handleGoogleCredential])
+
+    const handleSubmit = async (event: FormEvent) => {
+        event.preventDefault()
+        setError("")
+        setIsLoading(true)
+        try {
+            const response = await axios.post(`${BACKEND_URL}/user/signin`, { username, password })
+            finishSignIn(response.data.token)
+        } catch (requestError) {
+            if (axios.isAxiosError<{ message?: string }>(requestError)) {
+                setError(requestError.response?.data?.message ?? "Sign-in failed. Please try again.")
+            } else {
+                setError("Sign-in failed. Please try again.")
+            }
+        } finally {
+            setIsLoading(false)
+        }
+    }
+
     return (
-        <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#f5f4f0] px-4 py-8 sm:px-6">
-            <div aria-hidden="true" className="pointer-events-none absolute -left-32 -top-32 h-96 w-96 rounded-full bg-violet-200/50 blur-3xl" />
-            <div aria-hidden="true" className="pointer-events-none absolute -bottom-40 -right-32 h-[28rem] w-[28rem] rounded-full bg-fuchsia-200/40 blur-3xl" />
+        <main className="flex min-h-screen items-center justify-center bg-[#f7f7f8] px-4 py-8">
+            <section className="auth-card w-full max-w-[420px] rounded-[16px] bg-white p-6 sm:p-8">
+                <Link to="/" className="flex w-fit items-center gap-2 text-[15px] font-semibold tracking-[-0.02em]">
+                    <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5 text-violet-600" aria-hidden="true">
+                        <path d="M12 2.75 14.6 9.4l6.65 2.6-6.65 2.6L12 21.25l-2.6-6.65L2.75 12l6.65-2.6L12 2.75Z" fill="currentColor" />
+                    </svg>
+                    Lovable
+                </Link>
 
-            <section className="relative grid w-full max-w-5xl overflow-hidden rounded-[2rem] border border-white/80 bg-white shadow-[0_32px_100px_-48px_rgba(37,25,70,0.35)] md:min-h-[590px] md:grid-cols-[1.05fr_0.95fr]">
-                <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#211b35] p-10 text-white md:flex lg:p-14">
-                    <div aria-hidden="true" className="absolute -right-24 -top-20 h-80 w-80 rounded-full border border-white/10" />
-                    <div aria-hidden="true" className="absolute -right-10 -top-6 h-52 w-52 rounded-full border border-white/10" />
-                    <div aria-hidden="true" className="absolute -bottom-36 -left-24 h-80 w-80 rounded-full bg-violet-500/30 blur-3xl" />
+                <h1 className="mt-10 text-[32px] font-semibold leading-[1.05] tracking-[-0.04em]">Sign in</h1>
+                <p className="mt-3 text-[14px] leading-6 text-[#71717a]">Continue to your workspace.</p>
 
-                    <Link to="/" className="relative flex w-fit items-center gap-3 text-lg font-semibold tracking-tight">
-                        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-[#6e48df]">
-                            <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" aria-hidden="true">
-                                <path d="M12 3.5 14.4 9.6 20.5 12l-6.1 2.4L12 20.5l-2.4-6.1L3.5 12l6.1-2.4L12 3.5Z" fill="currentColor" />
-                            </svg>
-                        </span>
-                        lovable
-                    </Link>
+                <form onSubmit={handleSubmit} className="mt-7 space-y-4">
+                    <label className="block text-[12.5px] font-medium text-[#3f3f46]" htmlFor="signin-username">
+                        Username
+                        <input id="signin-username" value={username} onChange={(event) => setUsername(event.target.value)} required
+                            className="mt-2 h-11 w-full rounded-[10px] bg-white px-3 text-[14px] text-[#18181b] shadow-[0_0_0_1px_rgba(9,9,11,0.10)] outline-none focus:shadow-[0_0_0_2px_rgba(124,58,237,0.28)]" />
+                    </label>
+                    <label className="block text-[12.5px] font-medium text-[#3f3f46]" htmlFor="signin-password">
+                        Password
+                        <input id="signin-password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required
+                            className="mt-2 h-11 w-full rounded-[10px] bg-white px-3 text-[14px] text-[#18181b] shadow-[0_0_0_1px_rgba(9,9,11,0.10)] outline-none focus:shadow-[0_0_0_2px_rgba(124,58,237,0.28)]" />
+                    </label>
+                    {error && <p role="alert" className="text-[13px] text-red-600">{error}</p>}
+                    <button type="submit" disabled={isLoading} className="gbtn h-11 w-full rounded-[10px] text-[14px] font-medium text-white disabled:opacity-50">
+                        {isLoading ? "Signing in..." : "Sign in"}
+                    </button>
+                </form>
 
-                    <div className="relative max-w-md">
-                        <p className="mb-5 text-xs font-semibold uppercase tracking-[0.22em] text-violet-200">
-                            Your next idea starts here
-                        </p>
-                        <h1 className="text-4xl font-semibold leading-[1.12] tracking-tight lg:text-5xl">
-                            Pick up where your imagination left off.
-                        </h1>
-                        <p className="mt-5 max-w-sm text-base leading-7 text-white/65">
-                            Sign in to keep creating, exploring, and bringing your ideas to life.
-                        </p>
-                    </div>
-
-                    <p className="relative text-sm text-white/45">A little idea can go a long way.</p>
-                </aside>
-
-                <div className="flex items-center justify-center px-6 py-12 sm:px-12">
-                    <div className="w-full max-w-sm">
-                        <Link to="/" className="mb-12 inline-flex items-center gap-2 text-sm font-semibold tracking-tight text-slate-800 md:hidden">
-                            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-100 text-violet-700">
-                                <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" aria-hidden="true">
-                                    <path d="M12 3.5 14.4 9.6 20.5 12l-6.1 2.4L12 20.5l-2.4-6.1L3.5 12l6.1-2.4L12 3.5Z" fill="currentColor" />
-                                </svg>
-                            </span>
-                            lovable
-                        </Link>
-
-                        <p className="text-sm font-medium text-violet-700">Welcome back</p>
-                        <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">
-                            Sign in to Lovable
-                        </h2>
-                        <p className="mt-3 text-sm leading-6 text-slate-500">
-                            Continue securely with your Google account.
-                        </p>
-
-                        <Link
-                            to="/signup"
-                            className="mt-9 flex min-h-12 w-full items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 hover:shadow focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
-                        >
-                            <svg viewBox="0 0 48 48" className="h-5 w-5" aria-hidden="true">
-                                <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z" />
-                                <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.76 7.18l7.73 6C44.42 38.05 46.98 31.95 46.98 24.55Z" />
-                                <path fill="#FBBC05" d="M10.53 28.59a14.4 14.4 0 0 1 0-9.18l-7.98-6.19a23.9 23.9 0 0 0 0 21.56l7.98-6.19Z" />
-                                <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.14 1.44-4.89 2.3-8.18 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z" />
-                            </svg>
-                            Continue with Google
-                        </Link>
-
-                        <p className="mt-6 text-center text-xs leading-5 text-slate-400">
-                            Google sign-in works for existing accounts and new accounts.
-                        </p>
-
-                        <div className="mt-10 border-t border-slate-100 pt-6 text-center">
-                            <Link to="/" className="text-sm font-medium text-slate-500 transition hover:text-slate-900">
-                                Back to home
-                            </Link>
+                {GOOGLE_CLIENT_ID && (
+                    <>
+                        <div className="my-5 flex items-center gap-3 text-[12px] text-[#a1a1aa]">
+                            <span className="h-px flex-1 bg-[#ededf0]" />or<span className="h-px flex-1 bg-[#ededf0]" />
                         </div>
-                    </div>
-                </div>
+                        <div ref={googleButton} className="flex min-h-11 justify-center" />
+                    </>
+                )}
+
+                <p className="mt-7 text-center text-[13px] text-[#71717a]">
+                    New here?{" "}
+                    <Link to="/signup" state={prompt ? { prompt } : null} className="font-medium text-[#18181b] hover:text-violet-700">
+                        Create an account
+                    </Link>
+                </p>
             </section>
         </main>
     )

@@ -10,6 +10,7 @@
     "packages/*"
   ],
   "scripts": {
+    "dev": "bun run scripts/dev.ts",
     "db:up": "docker compose up -d db",
     "db:down": "docker compose down",
     "db:generate": "turbo run db:generate --filter=@repo/database",

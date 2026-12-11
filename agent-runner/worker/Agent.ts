@@ -3,8 +3,8 @@ import { GoogleGenAI, type GoogleGenAIInteraction } from "@google/genai";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { bashExecute, ExecuteWeatherTool, tools } from "./tools";
-import {Sandbox} from 'e2b'
-import { readDirectoryFiles } from "./config";
+import { Sandbox } from 'e2b'
+import { readDirectoryFiles, SYSTEM_PROMPT } from "./config";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
@@ -20,14 +20,16 @@ export class Agent {
     private projectId: string
     public message: any[]
     private destroy: any
-    private sandbox: Sandbox;
+    private sandbox: Sandbox ;
     private pendingMessages: any[]
+    private url: string = ""
 
     constructor(projectId: string, destroy: any) {
-            this.projectId = projectId,
-            this.message = [],
-            this.destroy = destroy,
-            this.pendingMessages = []
+        this.projectId = projectId,
+        this.message = [],
+        this.destroy = destroy,
+        this.pendingMessages = []
+        
     }
 
     async initContext() {
@@ -41,8 +43,8 @@ export class Agent {
         this.message = messages
 
         const project = await prisma.project.findUnique({
-            where:{
-                id:this.projectId
+            where: {
+                id: this.projectId
             }
         })
 
@@ -51,11 +53,11 @@ export class Agent {
         const host = this.sandbox.getHost(3000)
         const url = `https://${host}`
         console.log("init")
-        return url
+        this.url = url
     }
 
     async agentLoop() {
-        console.log("message",this.message)
+        console.log("message", this.message)
 
         while (1) {
             const input = this.message.map((entry) => {
@@ -83,6 +85,7 @@ export class Agent {
             const interaction:GoogleGenAIInteraction = await ai.interactions.create({
             model: "gemini-3.6-flash",
             input,
+            system_instruction: SYSTEM_PROMPT,
             tools: tools
         });
 
@@ -99,13 +102,6 @@ export class Agent {
 
         for (const step of fcStep as any[]) {
             let result = [];
-
-            //git it access to weather tool.
-            if (step.name == "get_current_weather") {
-                const res = ExecuteWeatherTool(step.arguments.location)
-                result.push(res)
-            }
-
             //git it access to bash terminal.
             if (step.name == "bash"){
                 const res = await bashExecute(step.arguments.command,repoPath)
@@ -121,6 +117,7 @@ export class Agent {
                 result: [{ type: 'text', text: JSON.stringify(result) }]
             })
         }
+
         }
 
         // while (this.pendingMessages.length != 0) {
@@ -190,27 +187,29 @@ export class Agent {
         // }
         // }
         // }
-       
-        const path = process.cwd().concat('/React-TodoList');
-        console.log("path",path)
-        const files = readDirectoryFiles(path);
+
+        // const path = process.cwd().concat('/React-TodoList');
+        // console.log("path", path)
+        const files = readDirectoryFiles(repoPath);
         await this.sandbox.files.write(files);
 
         const res1 = await this.sandbox.commands.run("npm i", {
-            timeoutMs:0, 
-        });
-        const res2 = await this.sandbox.commands.run("npm start",{
-            background: true,
             timeoutMs: 0,
-        })
-            
-        console.log(res1,res2)
+        });
 
-        this.destroy()
+        await this.sandbox.commands.run("npm start", {
+            background: true,
+            cwd: "",
+            onStdout: (data) => {
+                console.log(data);
+                // if (data.includes("Local:") || data.includes("ready") || data.includes("listening")) {
+                            this.destroy(this.url)
+
+                // }
+            },
+            onStderr: (data) => console.error(data),
+        });
+
     }
 
 }
-
-
-//todo: create a fronted chat ui just for message,
-//in response you will get the url and constantle hit the url.

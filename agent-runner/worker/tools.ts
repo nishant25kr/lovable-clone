@@ -13,19 +13,6 @@ export const tools = [
             },
             required: ["command"]
         }
-    },
-    {
-        type: "function" as const,
-        name: "get_current_weather",
-        description: "Get the current weather for a given location",
-        parameters: {
-            type: "object",
-            properties: {
-                location: { type: "string", description: "City and state, e.g. San Francisco, CA" },
-                unit: { type: "string", enum: ["celsius", "fahrenheit"] },
-            },
-            required: ["location"],
-        },
     }
 ]
 

@@ -81,7 +81,7 @@ export const SignIn = async(req: Request, res:Response) => {
             })
         }
 
-        if(!bcrypt.compare(parsedData.data.password,user.password)){
+        if(!await bcrypt.compare(parsedData.data.password,user.password)){
             return res.status(401).json({
                 message:"Unauthorized"
             })
